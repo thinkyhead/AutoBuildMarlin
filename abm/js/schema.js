@@ -2020,3 +2020,37 @@ catch (e) {
   // The class is in the global scope
   log('ConfigSchema loaded as a global');
 }
+
+// ============================================================================
+// Helper tools for agent use: LCD list and missing-item detection
+// ============================================================================
+
+/**
+ * Get the list of LCD option names from the schema's exclusive.lcd array.
+ * Useful for checking completeness of LCD-related lookups.
+ *
+ * @returns {string[]} Array of LCD option names (e.g. ['REPRAP_DISCOUNT_SMART_CONTROLLER', 'ULTIPANEL', ...])
+ */
+ConfigSchema.getLCDList = function() {
+  return this.exclusive.lcd.slice(); // return a copy to avoid mutation
+};
+
+/**
+ * Find LCD options from the schema that are NOT present in a given lookup object or array.
+ * Useful for verifying completeness of LCD display name tables.
+ *
+ * @param {Object|Set} lookup - Object with keys being LCD option names, or a Set of LCD option names
+ * @returns {string[]} Array of LCD option names missing from the lookup
+ */
+ConfigSchema.getMissingLCDs = function(lookup) {
+  const schemaLCDs = this.getLCDList();
+  const missing = [];
+
+  for (const name of schemaLCDs) {
+    if (lookup instanceof Set ? !lookup.has(name) : !(name in lookup)) {
+      missing.push(name);
+    }
+  }
+
+  return missing;
+};
