@@ -224,6 +224,131 @@ const TESTS = [
       return errors;
     }
   },
+
+  // -- Reconciliation with Changes.h / PR 28600 (config-migrate.py) --------------------
+  {
+    name: 'CHDK / PARKING raise (1.1.9 → 2.0.0)',
+    from: '1.1.9', to: '2.0.0',
+    makeConfig: () => ({
+      'CHDK': { value: '7', enabled: true },
+      'CHDK_DELAY': { value: '50', enabled: true },
+      'PHOTOGRAPH_PIN': { value: '23', enabled: false },
+      'PARKING_EXTRUDER_SECURITY_RAISE': { value: '9', enabled: true },
+    }),
+    checks: (cfg) => {
+      const errors = [];
+      if (cfg['CHDK_PIN']?.value !== '7' || !cfg['CHDK_PIN']?.enabled) errors.push('CHDK should become CHDK_PIN 7 (enabled)');
+      if ('CHDK' in cfg) errors.push('CHDK should have been renamed');
+      if (!cfg['PHOTO_GCODE']?.enabled) errors.push('PHOTO_GCODE must be enabled or CHDK_PIN is inert');
+      if (cfg['PHOTO_GCODE']?.value === '7') errors.push('PHOTO_GCODE must not receive the pin value');
+      if (cfg['PHOTO_SWITCH_MS']?.value !== '50') errors.push('CHDK_DELAY → PHOTO_SWITCH_MS 50');
+      if (!('PHOTOGRAPH_PIN' in cfg)) errors.push('PHOTOGRAPH_PIN still exists in 2.0.0 and must be kept');
+      if (cfg['TOOLCHANGE_ZRAISE']?.value !== '9') errors.push('PARKING_EXTRUDER_SECURITY_RAISE → TOOLCHANGE_ZRAISE 9');
+      if ('PARKING_EXTRUDER_SECURITY_RAISE' in cfg) errors.push('PARKING_EXTRUDER_SECURITY_RAISE should have been renamed');
+      return errors;
+    }
+  },
+  {
+    name: 'Toolchange FS / LINEAR_AXES / laser CONT (→ 2.1.1)',
+    from: '2.0.9.3', to: '2.1.1',
+    makeConfig: () => ({
+      'TOOLCHANGE_FS_INIT_BEFORE_SWAP': { value: '', enabled: true },
+      'LINEAR_AXES': { value: '4', enabled: true },
+      'LASER_POWER_INLINE_TRAPEZOID': { value: '', enabled: true },
+      'LASER_POWER_INLINE_TRAPEZOID_CONT': { value: '', enabled: true },
+      'LASER_POWER_INLINE_TRAPEZOID_CONT_PER': { value: '10', enabled: true },
+    }),
+    checks: (cfg, log, w) => {
+      const errors = [];
+      if (!cfg['TOOLCHANGE_FS_SLOW_FIRST_PRIME']?.enabled) errors.push('TOOLCHANGE_FS_INIT_BEFORE_SWAP → TOOLCHANGE_FS_SLOW_FIRST_PRIME (enabled)');
+      if ('TOOLCHANGE_FS_INIT_BEFORE_SWAP' in cfg) errors.push('TOOLCHANGE_FS_INIT_BEFORE_SWAP should have been renamed');
+      if ('LINEAR_AXES' in cfg) errors.push('LINEAR_AXES should have been removed');
+      if ('NUM_AXES' in cfg) errors.push('NUM_AXES is derived, not settable — must not be created');
+      if (!w.some(x => x.includes('LINEAR_AXES 4') && x.includes('I_DRIVER_TYPE'))) errors.push('LINEAR_AXES 4 should warn about I_DRIVER_TYPE');
+      if (!cfg['LASER_POWER_TRAP']?.enabled) errors.push('LASER_POWER_INLINE_TRAPEZOID → LASER_POWER_TRAP (enabled)');
+      if ('LASER_POWER_INLINE_TRAPEZOID_CONT' in cfg || 'LASER_POWER_INLINE_TRAPEZOID_CONT_PER' in cfg) errors.push('_CONT / _CONT_PER should have been removed');
+      if (!w.some(x => x.includes('TRAPEZOID_CONT'))) errors.push('Enabled _CONT should produce a review warning');
+      return errors;
+    }
+  },
+  {
+    name: 'Laser CONT must not enable TRAP when TRAPEZOID was off',
+    from: '2.0.9.3', to: '2.1.1',
+    makeConfig: () => ({
+      'LASER_POWER_INLINE_TRAPEZOID': { value: '', enabled: false },
+      'LASER_POWER_INLINE_TRAPEZOID_CONT': { value: '', enabled: true },
+    }),
+    checks: (cfg) => {
+      const errors = [];
+      if (cfg['LASER_POWER_TRAP']?.enabled) errors.push('LASER_POWER_TRAP must stay off (CONT was inert without TRAPEZOID)');
+      if ('LASER_POWER_INLINE_TRAPEZOID_CONT' in cfg) errors.push('_CONT should have been removed');
+      return errors;
+    }
+  },
+  {
+    name: 'JUNCTION_DEVIATION is inverted into CLASSIC_JERK (1.1.9 → 2.0.0)',
+    from: '1.1.9', to: '2.0.0',
+    makeConfig: () => ({ 'JUNCTION_DEVIATION': { value: '', enabled: false } }),
+    checks: (cfg, log, w) => {
+      const errors = [];
+      if (!cfg['CLASSIC_JERK']?.enabled) errors.push('JD off (classic jerk) must enable CLASSIC_JERK');
+      if ('JUNCTION_DEVIATION' in cfg) errors.push('JUNCTION_DEVIATION should have been removed');
+      if (!w.some(x => x.includes('CLASSIC_JERK'))) errors.push('Should warn that classic jerk was kept');
+      return errors;
+    }
+  },
+  {
+    name: 'JUNCTION_DEVIATION on keeps the 2.0 default (1.1.9 → 2.0.0)',
+    from: '1.1.9', to: '2.0.0',
+    makeConfig: () => ({ 'JUNCTION_DEVIATION': { value: '', enabled: true } }),
+    checks: (cfg) => cfg['CLASSIC_JERK']?.enabled ? ['JD on must leave CLASSIC_JERK disabled'] : []
+  },
+  {
+    name: 'TOOLCHANGE_FIL_EXTRA_PRIME (2.0.5 → 2.0.7)',
+    from: '2.0.5', to: '2.0.7',
+    makeConfig: () => ({ 'TOOLCHANGE_FIL_EXTRA_PRIME': { value: '2', enabled: true } }),
+    checks: (cfg) => {
+      const errors = [];
+      if (cfg['TOOLCHANGE_FS_EXTRA_PRIME']?.value !== '2') errors.push('→ TOOLCHANGE_FS_EXTRA_PRIME 2');
+      if ('TOOLCHANGE_FS_EXTRA_RESUME_LENGTH' in cfg) errors.push('must not become EXTRA_RESUME_LENGTH');
+      return errors;
+    }
+  },
+  {
+    name: 'M73 remaining time (2.1.1 → 2.1.2)',
+    from: '2.1.1', to: '2.1.2',
+    makeConfig: () => ({ 'USE_M73_REMAINING_TIME': { value: '', enabled: true } }),
+    checks: (cfg) => {
+      const errors = [];
+      if (!cfg['SET_REMAINING_TIME']?.enabled) errors.push('USE_M73_REMAINING_TIME → SET_REMAINING_TIME (enabled)');
+      if ('USE_M73_REMAINING_TIME' in cfg) errors.push('USE_M73_REMAINING_TIME should have been renamed');
+      return errors;
+    }
+  },
+  {
+    name: 'MMU serial port full chain (→ 2.1.3)',
+    from: '2.0.6', to: '2.1.3',
+    makeConfig: () => ({
+      'INTERNAL_SERIAL_PORT': { value: '2', enabled: true },
+    }),
+    checks: (cfg) => {
+      const errors = [];
+      if (cfg['MMU_SERIAL_PORT']?.value !== '2') errors.push('INTERNAL_SERIAL_PORT 2 should end as MMU_SERIAL_PORT 2');
+      if ('MMU2_SERIAL_PORT' in cfg || 'INTERNAL_SERIAL_PORT' in cfg) errors.push('Intermediate names should be gone');
+      return errors;
+    }
+  },
+  {
+    name: 'MMU2_SERIAL_PORT (2.1.2.7 → 2.1.3)',
+    from: '2.1.2.7', to: '2.1.3',
+    makeConfig: () => ({ 'MMU2_SERIAL_PORT': { value: '3', enabled: true } }),
+    checks: (cfg) => {
+      const errors = [];
+      if (cfg['MMU_SERIAL_PORT']?.value !== '3') errors.push('MMU2_SERIAL_PORT 3 → MMU_SERIAL_PORT 3');
+      if ('MMU2_SERIAL_PORT' in cfg) errors.push('MMU2_SERIAL_PORT should have been renamed');
+      return errors;
+    }
+  },
 ];
 
 // ---------------------------------------------------------------
