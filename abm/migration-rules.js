@@ -148,6 +148,29 @@ function _t190_200_disable_inactive(config, log, w) {
   }
 }
 
+function _t190_200_junction_deviation(config, log, w) {
+  // 1.1.9: JUNCTION_DEVIATION was opt-in (classic jerk was the default).
+  // 2.0.0: Junction Deviation is the default; CLASSIC_JERK is the opt-out. The meaning is
+  // inverted, so copying the enabled flag (a plain rename) would flip the user's choice.
+  // Preserve the user's behavior: CLASSIC_JERK on iff JUNCTION_DEVIATION was off.
+  if (!('JUNCTION_DEVIATION' in config)) return;
+  const jd = config['JUNCTION_DEVIATION'];
+  _set(config, 'CLASSIC_JERK', '', !jd.enabled);
+  _remove(config, log, 'JUNCTION_DEVIATION');
+  if (!jd.enabled)
+    w.push('JUNCTION_DEVIATION was off, so CLASSIC_JERK was enabled to keep your classic-jerk behavior. Junction Deviation is the 2.0 default — disable CLASSIC_JERK to adopt it.');
+}
+
+function _t190_200_photo(config, log, w) {
+  // 1.1.9 had a bare trigger pin (CHDK / PHOTOGRAPH_PIN). In 2.0.0 these pins live inside
+  // the PHOTO_GCODE block, which is inert unless PHOTO_GCODE itself is enabled.
+  const pin = ['CHDK_PIN', 'PHOTOGRAPH_PIN'].find(n => config[n]?.enabled);
+  if (pin && !config['PHOTO_GCODE']?.enabled) {
+    _set(config, 'PHOTO_GCODE', '', true);
+    log.push(`ENABLED PHOTO_GCODE (needed for ${pin} to have any effect)`);
+  }
+}
+
 // --- 2.0.0 → 2.0.1 ---
 // Simple renames only.
 
@@ -564,6 +587,36 @@ function _t2093_2094_nozzle_park(config, log, w) {
 // --- 2.1.0.1 → 2.1.0.2 ---
 // (empty)
 
+// --- 2.0.9.4 → 2.0.9.5 ---
+
+function _t2094_2095_linear_axes(config, log, w) {
+  // LINEAR_AXES is not renamed to a settable NUM_AXES (despite the Changes.h wording):
+  // NUM_AXES is derived in Conditionals-1-axes.h from which [IJKUVW]_DRIVER_TYPE are defined,
+  // and defining NUM_AXES yourself only triggers NUM_AXES_WARNING.
+  const la = config['LINEAR_AXES'];
+  if (!la) return;
+  const n = parseInt(la.value, 10);
+  if (la.enabled && n > 3) {
+    const drv = 'IJKUVW'.slice(0, n - 3).split('').map(a => `${a}_DRIVER_TYPE`).join(', ');
+    w.push(`LINEAR_AXES ${n} was removed — extra axes are now enabled by defining ${drv} (and AXISn_NAME / AXISn_ROTATES). Set the driver types for your hardware.`);
+  }
+  _remove(config, log, 'LINEAR_AXES');
+}
+
+// --- 2.0.9.4 → 2.0.9.5 and 2.1.0.2 → 2.1.1 ---
+
+function _laser_trap_cont(config, log, w) {
+  // LASER_POWER_INLINE_TRAPEZOID_CONT(_PER) were sub-options of LASER_POWER_INLINE_TRAPEZOID and
+  // have no direct equivalent; LASER_POWER_TRAP (the renamed TRAPEZOID) replaces them.
+  // Changes.h says "replaced with LASER_POWER_TRAP", but a plain rename would wrongly enable
+  // LASER_POWER_TRAP for users whose TRAPEZOID was off (the CONT option was inert then).
+  const cont = config['LASER_POWER_INLINE_TRAPEZOID_CONT'];
+  if (cont?.enabled && config['LASER_POWER_TRAP']?.enabled)
+    w.push('LASER_POWER_INLINE_TRAPEZOID_CONT was replaced by LASER_POWER_TRAP (already enabled) — continuous power recalculation is no longer an option; review laser power behavior.');
+  _remove(config, log, 'LASER_POWER_INLINE_TRAPEZOID_CONT');
+  _remove(config, log, 'LASER_POWER_INLINE_TRAPEZOID_CONT_PER');
+}
+
 // --- 2.1.0.2 → 2.1.1 ---
 
 function _t2102_211_laser(config, log, w) {
@@ -895,17 +948,20 @@ const migrationSteps = [
   {
     from: '1.1.9', to: '2.0.0',
     transforms: [_t190_200_power_supply, _t190_200_z_probe, _t190_200_probe_offset,
-                 _t190_200_allen_key, _t190_200_disable_inactive],
+                 _t190_200_allen_key, _t190_200_disable_inactive, _t190_200_photo,
+                 _t190_200_junction_deviation],
     rename: {
       'PS_DEFAULT_OFF': 'PSU_DEFAULT_OFF',
-      'PHOTOGRAPH_PIN': null,
+      // PHOTOGRAPH_PIN keeps its name in 2.0.0 (now inside the PHOTO_GCODE block) — not removed.
       'MBL_Z_STEP': 'MESH_EDIT_Z_STEP',
       'ENDSTOP_NOISE_FILTER': 'ENDSTOP_NOISE_THRESHOLD',
       'MENU_ITEM_CASE_LIGHT': 'CASE_LIGHT_MENU',
       'DUAL_NOZZLE_DUPLICATION_MODE': 'MULTI_NOZZLE_DUPLICATION',
       'ABORT_ON_ENDSTOP_HIT_FEATURE_ENABLED': 'SD_ABORT_ON_ENDSTOP_HIT',
-      'JUNCTION_DEVIATION': 'CLASSIC_JERK',
-      'CHDK': 'PHOTO_GCODE',
+      // CHDK was the trigger *pin* (e.g. `#define CHDK 4`); it is now CHDK_PIN inside the
+      // PHOTO_GCODE block. PHOTO_GCODE itself is the feature switch — see _t190_200_photo.
+      // Matches Changes.h: "CHDK is now CHDK_PIN."
+      'CHDK': 'CHDK_PIN',
       'CHDK_DELAY': 'PHOTO_SWITCH_MS',
       'BABYSTEP_MULTIPLICATOR': 'BABYSTEP_MULTIPLICATOR_Z',
       'MINIMUM_STEPPER_DIR_DELAY': 'MINIMUM_STEPPER_POST_DIR_DELAY',
@@ -918,7 +974,9 @@ const migrationSteps = [
       'RETRACT_ZLIFT': 'RETRACT_ZRAISE',
       'STRING_SPLASH_LINE1': null,
       'STRING_SPLASH_LINE2': null,
-      'PARKING_EXTRUDER_SECURITY_RAISE': null,
+      // Same meaning (Z raise on tool-change). Matches Changes.h.
+      'PARKING_EXTRUDER_SECURITY_RAISE': 'TOOLCHANGE_ZRAISE',
+      'SWITCHING_TOOLHEAD_SECURITY_RAISE': 'TOOLCHANGE_ZRAISE',
       'DELTA_CALIBRATION_RADIUS': null,
       'DELTA_FEEDRATE_SCALING': null,
     },
@@ -991,7 +1049,8 @@ const migrationSteps = [
     rename: {
       'DIGIPOT_I2C': 'DIGIPOT_MCP4451',
       'TOOLCHANGE_FIL_SWAP_LENGTH': 'TOOLCHANGE_FS_LENGTH',
-      'TOOLCHANGE_FIL_EXTRA_PRIME': 'TOOLCHANGE_FS_EXTRA_RESUME_LENGTH',
+      // #17248 replaced this line with TOOLCHANGE_FS_EXTRA_PRIME; EXTRA_RESUME_LENGTH is a separate new option.
+      'TOOLCHANGE_FIL_EXTRA_PRIME': 'TOOLCHANGE_FS_EXTRA_PRIME',
       'TOOLCHANGE_FIL_SWAP_RETRACT_SPEED': 'TOOLCHANGE_FS_RETRACT_SPEED',
       'TOOLCHANGE_FIL_SWAP_PRIME_SPEED': 'TOOLCHANGE_FS_UNRETRACT_SPEED',
       'BOARD_RUMBA32_AUS3D': 'BOARD_RUMBA32_V1_0',
@@ -1124,15 +1183,17 @@ const migrationSteps = [
     rename: {
       'DWIN_CREALITY_LCD_ENHANCED': 'DWIN_LCD_PROUI',
       'BOARD_TH3D_EZBOARD_LITE_V2': 'BOARD_TH3D_EZBOARD_V2',
-      'TOOLCHANGE_FS_INIT_BEFORE_SWAP': null,
+      // Both mean "use TOOLCHANGE_FS_PRIME_SPEED for the first prime of each extruder".
+      // Matches Changes.h.
+      'TOOLCHANGE_FS_INIT_BEFORE_SWAP': 'TOOLCHANGE_FS_SLOW_FIRST_PRIME',
     },
   },
 
   // ====== 2.0.9.4 → 2.0.9.5 ======
   {
     from: '2.0.9.4', to: '2.0.9.5',
+    transforms: [_t2094_2095_linear_axes, _laser_trap_cont],
     rename: {
-      'LINEAR_AXES': null,
       'LASER_POWER_INLINE': null,
       'LASER_POWER_INLINE_CONTINUOUS': null,
       'LASER_POWER_INLINE_CONT_PER': null,
@@ -1140,8 +1201,6 @@ const migrationSteps = [
       'LASER_MOVE_POWER': null,
       'LASER_MOVE_G0_OFF': null,
       'LASER_MOVE_G28_OFF': null,
-      'LASER_POWER_INLINE_TRAPEZOID_CONT': null,
-      'LASER_POWER_INLINE_TRAPEZOID_CONT_PER': null,
       'LASER_POWER_INLINE_TRAPEZOID': 'LASER_POWER_TRAP',
     },
   },
@@ -1174,12 +1233,10 @@ const migrationSteps = [
   // ====== 2.1.0.2 → 2.1.1 ======
   {
     from: '2.1.0.2', to: '2.1.1',
-    transforms: [_t2102_211_laser],
+    transforms: [_t2102_211_laser, _laser_trap_cont],
     rename: {
       'LASER_POWER_INLINE': null,
       'LASER_POWER_INLINE_TRAPEZOID': 'LASER_POWER_TRAP',
-      'LASER_POWER_INLINE_TRAPEZOID_CONT': null,
-      'LASER_POWER_INLINE_TRAPEZOID_CONT_PER': null,
       'LASER_MOVE_POWER': null,
       'LASER_MOVE_G0_OFF': null,
       'LASER_MOVE_G28_OFF': null,
@@ -1203,7 +1260,8 @@ const migrationSteps = [
                  _t211_212_config_export],
     rename: {
       'LCD_SET_PROGRESS_MANUALLY': 'SET_PROGRESS_MANUALLY',
-      'USE_M73_REMAINING_TIME': null,
+      // Same intent (use the remaining time supplied by M73 R). Matches Changes.h.
+      'USE_M73_REMAINING_TIME': 'SET_REMAINING_TIME',
       'ROTATE_PROGRESS_DISPLAY': null,
       'DEBUG_ROBOT_KINEMATICS': 'DEBUG_TPARA_KINEMATICS',
     },
@@ -1258,6 +1316,8 @@ const migrationSteps = [
       'Z_HOMING_HEIGHT': 'Z_CLEARANCE_FOR_HOMING',
       'BABYSTEP_ZPROBE_GFX_OVERLAY': 'BABYSTEP_GFX_OVERLAY',
       'SQUARE_WAVE_STEPPING': 'EDGE_STEPPING',
+      // INTERNAL_SERIAL_PORT → MMU2_SERIAL_PORT happened in 2.0.7; this is the final hop.
+      'MMU2_SERIAL_PORT': 'MMU_SERIAL_PORT',
       'MINIMUM_PLANNER_SPEED': null,
       'INTEGRATED_BABYSTEPPING': null,
       'EXPERIMENTAL_SCURVE': null,
