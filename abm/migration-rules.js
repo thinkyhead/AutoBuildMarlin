@@ -938,6 +938,53 @@ function _t2125_213b1_probe_pt(config, log, w) {
 // --- 2.1.3 final ---
 // (2.1.3-b1 through 2.1.3-b3 retired — use 2.1.3 migration step directly)
 
+// --- 2.1.3 → 2.1.3.1 ---
+
+function _t213_2131_media(config, log, w) {
+  // SDSUPPORT, SDCARD_CONNECTION, USB_FLASH_DRIVE_SUPPORT and MULTI_VOLUME (with
+  // VOLUME_SD_ONBOARD, VOLUME_USB_FLASH_DRIVE, DEFAULT_VOLUME, DEFAULT_SHARED_VOLUME)
+  // → VOLUME0, VOLUME1, DEFAULT_SHARED_VOLUME. Same logic as Marlin's compatibility
+  // layer (Conditionals-4-adv.h) and config-migrate.py media_rule().
+  const OLD = ['SDSUPPORT', 'SDCARD_CONNECTION', 'USB_FLASH_DRIVE_SUPPORT', 'MULTI_VOLUME',
+               'VOLUME_SD_ONBOARD', 'VOLUME_USB_FLASH_DRIVE', 'DEFAULT_VOLUME'];
+  if (!OLD.some(n => n in config) || 'VOLUME0' in config) return;
+  const on = n => !!(config[n] && config[n].enabled),
+        val = n => on(n) ? String(config[n].value || '').trim() : null,
+        vol = v => (v || '').replace(/^SV_/, '');
+
+  let vols = [], shared = null;
+  if (on('SDSUPPORT')) {
+    const conn = val('SDCARD_CONNECTION'),
+          sd = { LCD: 'LCD', ONBOARD: 'ONBOARD', CUSTOM_CABLE: 'CUSTOM' }[conn] || 'DEFAULT';
+    if (conn && sd === 'DEFAULT')
+      w.push(`SDCARD_CONNECTION ${conn} is not LCD, ONBOARD, or CUSTOM_CABLE — VOLUME0 set to DEFAULT (the board's SD card)`);
+    const mv = on('MULTI_VOLUME'), sdv = on('VOLUME_SD_ONBOARD'), usbv = on('VOLUME_USB_FLASH_DRIVE');
+    if (mv && sdv && usbv) {
+      vols = vol(val('DEFAULT_VOLUME')) === 'USB_FLASH_DRIVE' ? ['USBFD', sd] : [sd, 'USBFD'];
+      shared = { USB_FLASH_DRIVE: 'USBFD', SD_ONBOARD: sd }[vol(val('DEFAULT_SHARED_VOLUME'))] || vols[0];
+    }
+    else if (on('USB_FLASH_DRIVE_SUPPORT') || (mv && usbv))
+      vols = ['USBFD'];   // Without MULTI_VOLUME the USB drive took the place of the SD card
+    else
+      vols = [sd];
+    // Only VOLUME0 DEFAULT means the board's SD card. Elsewhere name it BOARD_VOLUME0.
+    if (vols.slice(1).includes('DEFAULT') || shared === 'DEFAULT') {
+      vols = vols.map((v, i) => (i && v === 'DEFAULT') ? 'BOARD_VOLUME0' : v);
+      if (shared === 'DEFAULT') shared = 'BOARD_VOLUME0';
+      w.push('The SD card is the board default (no SDCARD_CONNECTION) and not VOLUME0, so it is set to BOARD_VOLUME0 — '
+           + 'replace that with ONBOARD, LCD, or CUSTOM if you know which reader it is');
+    }
+  }
+
+  for (const n of OLD) _remove(config, log, n);
+  _remove(config, log, 'DEFAULT_SHARED_VOLUME');
+  vols.forEach((v, i) => _set(config, `VOLUME${i}`, v));
+  if (shared) _set(config, 'DEFAULT_SHARED_VOLUME', shared);
+  log.push(vols.length
+    ? `Media drives → ${vols.map((v, i) => `VOLUME${i} ${v}`).join(', ')}${shared ? `, DEFAULT_SHARED_VOLUME ${shared}` : ''}`
+    : 'Media drives → none (SDSUPPORT was disabled)');
+}
+
 // ============================================================
 // The complete migration step table
 // ============================================================
@@ -1361,8 +1408,14 @@ const migrationSteps = [
     ],
   },
 
-  // ====== 2.1.3 → 2.2.0 ======
-  { from: '2.1.3', to: '2.2.0', note: 'TBD — no migration rules yet' },
+  // ====== 2.1.3 → 2.1.3.1 (configuration version 02010301) ======
+  {
+    from: '2.1.3', to: '2.1.3.1',
+    transforms: [_t213_2131_media],
+  },
+
+  // ====== 2.1.3.1 → 2.2.0 ======
+  { from: '2.1.3.1', to: '2.2.0', note: 'TBD — no migration rules yet' },
 ];
 
 // ============================================================
