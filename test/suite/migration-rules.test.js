@@ -349,6 +349,53 @@ const TESTS = [
       return errors;
     }
   },
+
+  // Media drives: SDSUPPORT & co. → VOLUMEn (2.1.3 → 2.1.3.1)
+  ...(() => {
+    const ON = (value = '') => ({ value, enabled: true }), OFF = (value = '') => ({ value, enabled: false });
+    // Stock 2.1.3 media options (MULTI_VOLUME sub-options are enabled in the stock file)
+    const stock = (o) => ({
+      'SDSUPPORT': OFF(), 'SD_CHECK_AND_RETRY': OFF(), 'SDCARD_CONNECTION': OFF('LCD'),
+      'USB_FLASH_DRIVE_SUPPORT': OFF(), 'MULTI_VOLUME': OFF(),
+      'VOLUME_SD_ONBOARD': ON(), 'VOLUME_USB_FLASH_DRIVE': ON(),
+      'DEFAULT_VOLUME': ON('SD_ONBOARD'), 'DEFAULT_SHARED_VOLUME': ON('USB_FLASH_DRIVE'), ...o,
+    });
+    const OLD = ['SDSUPPORT', 'SDCARD_CONNECTION', 'USB_FLASH_DRIVE_SUPPORT', 'MULTI_VOLUME',
+                 'VOLUME_SD_ONBOARD', 'VOLUME_USB_FLASH_DRIVE', 'DEFAULT_VOLUME'];
+    const expect = (want, warn = false) => (cfg, log, w) => {
+      const errors = [];
+      for (const [n, v] of Object.entries(want)) {
+        if (v === null) { if (n in cfg) errors.push(`${n} should not be set`); }
+        else if (!cfg[n]?.enabled || cfg[n].value !== v) errors.push(`${n} should be ${v}, got ${JSON.stringify(cfg[n])}`);
+      }
+      for (const n of OLD) if (n in cfg) errors.push(`${n} should be gone`);
+      if (warn !== w.some(s => /BOARD_VOLUME0/.test(s))) errors.push(`BOARD_VOLUME0 warning ${warn ? 'missing' : 'unexpected'}`);
+      return errors;
+    };
+    const t = (name, o, want, warn) => ({ name: `Media: ${name}`, from: '2.1.3', to: '2.1.3.1', makeConfig: () => stock(o), checks: expect(want, warn) });
+    return [
+      t('SD support off', {}, { VOLUME0: null, VOLUME1: null, DEFAULT_SHARED_VOLUME: null }),
+      t('SDCARD_CONNECTION without SDSUPPORT', { SDCARD_CONNECTION: ON('ONBOARD') }, { VOLUME0: null }),
+      t('SDSUPPORT → board default', { SDSUPPORT: ON() }, { VOLUME0: 'DEFAULT', VOLUME1: null }),
+      t('SDCARD_CONNECTION ONBOARD', { SDSUPPORT: ON(), SDCARD_CONNECTION: ON('ONBOARD') }, { VOLUME0: 'ONBOARD' }),
+      t('SDCARD_CONNECTION CUSTOM_CABLE', { SDSUPPORT: ON(), SDCARD_CONNECTION: ON('CUSTOM_CABLE') }, { VOLUME0: 'CUSTOM' }),
+      t('USB drive replaces SD', { SDSUPPORT: ON(), SDCARD_CONNECTION: ON('LCD'), USB_FLASH_DRIVE_SUPPORT: ON() },
+        { VOLUME0: 'USBFD', VOLUME1: null, DEFAULT_SHARED_VOLUME: null }),
+      t('MULTI_VOLUME SD first (BIQU B1 SE)', { SDSUPPORT: ON(), SDCARD_CONNECTION: ON('ONBOARD'), USB_FLASH_DRIVE_SUPPORT: ON(), MULTI_VOLUME: ON() },
+        { VOLUME0: 'ONBOARD', VOLUME1: 'USBFD', DEFAULT_SHARED_VOLUME: 'USBFD' }),
+      t('MULTI_VOLUME USB first, SV_ names', { SDSUPPORT: ON(), SDCARD_CONNECTION: ON('LCD'), MULTI_VOLUME: ON(),
+          DEFAULT_VOLUME: ON('SV_USB_FLASH_DRIVE'), DEFAULT_SHARED_VOLUME: ON('SV_SD_ONBOARD') },
+        { VOLUME0: 'USBFD', VOLUME1: 'LCD', DEFAULT_SHARED_VOLUME: 'LCD' }),
+      t('MULTI_VOLUME USB first, board SD', { SDSUPPORT: ON(), MULTI_VOLUME: ON(), DEFAULT_VOLUME: ON('USB_FLASH_DRIVE'), DEFAULT_SHARED_VOLUME: ON('SD_ONBOARD') },
+        { VOLUME0: 'USBFD', VOLUME1: 'BOARD_VOLUME0', DEFAULT_SHARED_VOLUME: 'BOARD_VOLUME0' }, true),
+      t('MULTI_VOLUME with USB volume only', { SDSUPPORT: ON(), MULTI_VOLUME: ON(), VOLUME_SD_ONBOARD: OFF() },
+        { VOLUME0: 'USBFD', VOLUME1: null }),
+      t('SD_CHECK_AND_RETRY kept', { SDSUPPORT: ON(), SD_CHECK_AND_RETRY: ON() }, { VOLUME0: 'DEFAULT', SD_CHECK_AND_RETRY: '' }),
+      { name: 'Media: unchanged when migrating to 2.1.3', from: '2.1.2.8', to: '2.1.3',
+        makeConfig: () => stock({ SDSUPPORT: ON() }),
+        checks: (cfg) => (cfg.SDSUPPORT?.enabled && !('VOLUME0' in cfg)) ? [] : ['2.1.3 must keep SDSUPPORT'] },
+    ];
+  })(),
 ];
 
 // ---------------------------------------------------------------
