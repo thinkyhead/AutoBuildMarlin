@@ -1301,8 +1301,12 @@ const migrationSteps = [
     ],
   },
 
-  // ====== 2.1.3 → 2.2.0 ======
-  { from: '2.1.3', to: '2.2.0', note: 'TBD — no migration rules yet' },
+  // ====== 2.1.3 → 2.1.3.1 (configuration version 02010301) ======
+  // Version bump only: new ZORTRAX_M200_OLED_PANEL option (off by default) and two comment edits.
+  { from: '2.1.3', to: '2.1.3.1', note: 'no changes (config version bump; ZORTRAX_M200_OLED_PANEL added, off by default)' },
+
+  // ====== 2.1.3.1 → 2.2.0 ======
+  { from: '2.1.3.1', to: '2.2.0', note: 'TBD — no migration rules yet' },
 ];
 
 // ============================================================

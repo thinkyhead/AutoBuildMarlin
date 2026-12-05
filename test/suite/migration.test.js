@@ -34,6 +34,8 @@ suite('Config Migration Integration Tests', function () {
     assert.strictEqual(migRules.hexToVersion('020005'), '2.0.5');
     assert.strictEqual(migRules.hexToVersion('02010201'), '2.1.2.1');
     assert.strictEqual(migRules.hexToVersion('02010300'), '2.1.3');
+    assert.strictEqual(migRules.hexToVersion('02010301'), '2.1.3.1');
+    assert.strictEqual(migRules.versionToHex('2.1.3.1'), '02010301');
     assert.strictEqual(migRules.hexToVersion(''), '');
   });
 

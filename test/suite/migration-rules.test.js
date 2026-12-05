@@ -224,6 +224,34 @@ const TESTS = [
       return errors;
     }
   },
+  {
+    name: '2.1.3 → 2.1.3.1 (version bump only)',
+    from: '2.1.3', to: '2.1.3.1',
+    makeConfig: () => ({
+      'DEFAULT_AXIS_STEPS_PER_UNIT': { value: '{ 81, 82, 401, 93 }', enabled: true },
+      'ZORTRAX_M200_OLED_PANEL': { value: '', enabled: false },
+    }),
+    checks: (cfg, log) => {
+      const errors = [];
+      if (cfg['DEFAULT_AXIS_STEPS_PER_UNIT']?.value !== '{ 81, 82, 401, 93 }') errors.push('user value must survive');
+      if (cfg['ZORTRAX_M200_OLED_PANEL']?.enabled !== false) errors.push('new option must stay off');
+      if (!log.some(l => l.includes('2.1.3 → 2.1.3.1'))) errors.push('2.1.3 → 2.1.3.1 step should run');
+      if (log.some(l => l.includes('→ 2.2.0'))) errors.push('2.2.0 step must NOT run for a 2.1.3.1 target');
+      return errors;
+    }
+  },
+  {
+    name: '2.1.2.8 → 2.1.3.1 (chain ends at the bump)',
+    from: '2.1.2.8', to: '2.1.3.1',
+    makeConfig: () => ({ 'SDSORT_QUICK': { value: '', enabled: false } }),
+    checks: (cfg, log) => {
+      const errors = [];
+      if (!log.some(l => l.includes('2.1.2.8 → 2.1.3'))) errors.push('2.1.2.8 → 2.1.3 step should run');
+      if (!log.some(l => l.includes('2.1.3 → 2.1.3.1'))) errors.push('2.1.3 → 2.1.3.1 step should run');
+      if (log.some(l => l.includes('→ 2.2.0'))) errors.push('2.2.0 step must NOT run');
+      return errors;
+    }
+  },
 ];
 
 // ---------------------------------------------------------------
