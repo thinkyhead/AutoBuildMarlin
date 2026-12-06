@@ -341,7 +341,9 @@
     }
   },
   "scripts": {
-    "test:unit": "node test/suite/migration-rules.test.js"
+    "test": "vscode-test",
+    "test:unit": "node test/suite/migration-rules.test.js && node test/suite/import-source.test.js",
+    "test:pipeline": "node test/suite/migration-pipeline.test.js"
   },
   "devDependencies": {
     "@types/node": "^10.14.17",
