@@ -21,6 +21,7 @@
 const marlin = require('./js/marlin'),
        prefs = require('./prefs'),
     migRules = require('./migration-rules'),
+     impsrc = require('./importsrc'),
         path = require('path'),
           fs = require('fs'),
           os = require('os');
@@ -99,14 +100,16 @@ function parseConfigsToFlatData(configText, configAdvText, condText) {
  * Optionally loads the embedded Conditionals_LCD.h for the given version.
  *
  * @param {string} srcVersion  Version string like "2.0.5" or hex like "02000500"
+ * @param {object} [src]        Config text to use instead of the workspace files
+ *                              ({ configText, configAdvText }, see importsrc.readConfigFiles)
  * @returns {object} Flat config data
  */
-function loadWorkspaceConfigs(srcVersion) {
+function loadWorkspaceConfigs(srcVersion, src) {
   const wr = marlin.workspaceRoot;
-  if (!wr) return {};
+  if (!wr && !src) return {};
 
-  const configText   = safeRead(path.join(wr, 'Marlin', 'Configuration.h'));
-  const configAdvText = safeRead(path.join(wr, 'Marlin', 'Configuration_adv.h'));
+  const configText    = src ? src.configText    : safeRead(path.join(wr, 'Marlin', 'Configuration.h'));
+  const configAdvText = src ? src.configAdvText : safeRead(path.join(wr, 'Marlin', 'Configuration_adv.h'));
 
   // Try to load Conditionals_LCD.h for the source version
   let condText = '';
@@ -252,12 +255,13 @@ function backupConfigs(wr) {
  * @param {string} fromVer    Source version
  * @param {string} toVer      Target version
  * @param {string} backupDir  Path to backup directory, or null
+ * @param {string} [verb]     'migrated' (default) or 'imported'
  */
-function showMigrationResult(result, fromVer, toVer, backupDir) {
+function showMigrationResult(result, fromVer, toVer, backupDir, verb = 'migrated') {
   const changed = result.log.filter(l => !l.startsWith(' ') && !l.startsWith('\n') && !l.startsWith('---'));
   const warnings = result.warnings.filter(w => !w.startsWith('⚠️') || true);
 
-  let msg = `Config migrated ${fromVer} → ${toVer}`;
+  let msg = `Config ${verb} ${fromVer} → ${toVer}`;
   if (changed.length) msg += `. ${changed.length} option changes.`;
   if (warnings.length) msg += `. ${warnings.length} items need attention.`;
   if (backupDir) msg += ` Backups in ${path.basename(path.dirname(backupDir))}/${path.basename(backupDir)}.`;
@@ -294,13 +298,17 @@ function showMigrationResult(result, fromVer, toVer, backupDir) {
 // ============================================================
 
 /**
- * Core migration: read workspace configs, apply transforms, write config.ini.
+ * Core migration: read configs, apply transforms, write config.ini.
+ * The configs come from the workspace unless `src` is given (import).
  *
  * @param {string} [fromVer]   Source version (auto-detected from config if omitted)
  * @param {string} [toVer]     Target version (auto-detected from Version.h if omitted)
+ * @param {object} [src]       Imported config text: { configText, configAdvText, hex }.
+ *                             The workspace configs are then the target, so they are backed up
+ *                             but not read, and the same version still imports (no "up to date").
  * @returns {Promise<{ success: boolean, result: object|null, backupDir: string|null, iniPath: string|null }>}
  */
-async function doMigration(fromVer, toVer) {
+async function doMigration(fromVer, toVer, src) {
   const wr = marlin.workspaceRoot;
   if (!wr) {
     vw.showWarningMessage('No workspace open. Open a Marlin folder first.');
@@ -309,12 +317,19 @@ async function doMigration(fromVer, toVer) {
 
   // --- Step 1: Detect versions ---
   const vi = marlin.extractVersionInfo();
-  const srcHex = fromVer || vi.hexc;
+  const srcHex = fromVer || (src ? src.hex : vi.hexc);
   const tgtHex = toVer || vi.hexv;
   const srcVer = migRules.hexToVersion(srcHex);
   const tgtVer = migRules.hexToVersion(tgtHex);
+  const verb = src ? 'imported' : 'migrated';
 
-  if (srcVer === tgtVer) {
+  if (!srcVer || !tgtVer) {
+    vw.showErrorMessage(!srcVer
+      ? 'Could not find CONFIGURATION_H_VERSION in the configuration. Is it a Marlin Configuration.h?'
+      : 'Could not find MARLIN_HEX_VERSION in the open Marlin project.');
+    return { success: false };
+  }
+  if (srcVer === tgtVer && !src) {
     vw.showInformationMessage('Configs are already up to date.');
     return { success: false };
   }
@@ -324,7 +339,7 @@ async function doMigration(fromVer, toVer) {
   }
 
   // --- Step 2: Parse configs into flat data ---
-  const data = loadWorkspaceConfigs(srcHex);
+  const data = loadWorkspaceConfigs(srcHex, src);
 
   if (Object.keys(data).length === 0) {
     vw.showErrorMessage('Could not read config files. Check that Configuration.h and Configuration_adv.h exist.');
@@ -347,7 +362,7 @@ async function doMigration(fromVer, toVer) {
   const iniPath = saveConfigIni(result.config, wr);
 
   // --- Step 6: Show results ---
-  showMigrationResult(result, srcVer, tgtVer, backupDir);
+  showMigrationResult(result, srcVer, tgtVer, backupDir, verb);
 
   return { success: true, result, backupDir, iniPath };
 }
@@ -358,18 +373,40 @@ async function doMigration(fromVer, toVer) {
 
 /**
  * Apply settings from old config files (picked by user) to the current
- * default config files. Uses a file picker to locate the old configs.
+ * Marlin project. A file picker selects the old Configuration.h (or its folder,
+ * a Marlin folder, or a whole Marlin project). Its version is detected, the
+ * migration chain is run up to the open project's Marlin version, and the result
+ * is written as config.ini, ready to apply. The picked files are never modified;
+ * the open project's configs are backed up first.
+ *
+ * @returns {Promise<void>} Settles when the import has finished or was cancelled.
  */
 function do_import() {
-  vw.showOpenDialog({
+  if (!marlin.workspaceRoot) {
+    vw.showWarningMessage('No workspace open. Open a Marlin folder first.');
+    return Promise.resolve();
+  }
+
+  return vw.showOpenDialog({
     canSelectFiles: true,
     canSelectFolders: true,
     canSelectMany: false,
-    openLabel: 'Select old Config folder'
+    openLabel: 'Import old Configuration'
   }).then(uris => {
     if (!uris || !uris.length) return;
-    // TODO: Read selected old configs, detect version, migrate
-    vw.showInformationMessage('Import feature is not yet implemented.');
+
+    const found = impsrc.findConfigFiles(uris[0].fsPath);
+    if (!found) {
+      vw.showErrorMessage(`No Configuration.h found in ${uris[0].fsPath} (or its Marlin folder).`);
+      return;
+    }
+    if (!found.adv)
+      vw.showWarningMessage('Configuration_adv.h not found next to Configuration.h. Only its options will be imported.');
+
+    return doMigration(null, null, impsrc.readConfigFiles(found));
+  }).catch(e => {
+    console.error('Import error:', e);
+    vw.showErrorMessage(`Import failed: ${e.message}`);
   });
 }
 

@@ -502,7 +502,7 @@ This requires tracking `userSet: true` flag in flat data for options the user ex
 |-------|----------|--------|
 | Conditionals not re-evaluated per step | `migrateConfig()` | If a transform enables/disables a dependency, downstream requires may be stale |
 | `nearestConfigVersion` hardcoded | `migration-rules.js:1415` | Must update `available[]` when adding new embedded configs |
-| No Conditionals for `do_import()` | `importer.js:363` | File-picker import path stubbed out |
+| `do_import()` shares the workspace Conditionals limitation | `importer.js` | Import works through `doMigration()`, so it has the same limits as `do_migrate()` (see the next row) |
 | Single `config.ini` output | `saveConfigIni()` | Doesn't generate separate `[config:basic]`/`[config:advanced]` sections |
 | `loadWorkspaceConfigs` ignores Conditionals | `importer.js:118` | `condText` loaded but never passed to `parseConfigsToFlatData` |
 
@@ -530,5 +530,5 @@ node test/suite/migration-pipeline.test.js
 1. **Preprocess Conditionals** — Strip comments, keep only directives, store as JSON
 2. **JSON Conditionals Store** — `{ version, defines, requires }` as schema starting base
 3. **Re-evaluate Conditionals per step** — Apply transforms → re-parse → continue
-4. **Implement `do_import()`** — File picker → migrate selected configs → apply
+4. ~~**Implement `do_import()`**~~ — Done: file picker → migrate selected configs → config.ini (apply is the existing `abm.apply.ini`)
 5. **Separate config sections** — `[config:basic]` + `[config:advanced]` in output

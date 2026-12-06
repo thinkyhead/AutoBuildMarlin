@@ -230,7 +230,7 @@ The migration pipeline consists of:
 4. **Migration Rules** — Apply version-to-version transforms from `migration-rules.js` (46 steps, 1.1.9 → 2.2.0)
 5. **config.ini Output** — Write migrated config as `config.ini` (Marlin's preferred migration format)
 6. **Backup** — Timestamped backup of original configs before migration
-7. **Apply to Target Configs** — Merge migrated data into fresh embedded configs for `tgtVer`, write updated `Configuration.h` / `Configuration_adv.h` (human-readable, diffable)
+7. **Apply to Target Configs** — *Planned, not implemented.* Merge migrated data into fresh embedded configs for `tgtVer` and write updated `Configuration.h` / `Configuration_adv.h` (human-readable, diffable). Today the migrated `config.ini` is applied with `abm.apply.ini` instead.
 
 ### Migration Rules (`abm/migration-rules.js`)
 - **46 version steps** covering 1.1.9 → 2.2.0
@@ -251,16 +251,17 @@ Pre-downloaded default configurations for each Marlin version, used to:
 | `migration.test.js` | Integration (requires VSCode API) | Extension Development Host |
 | `migration-rules.test.js` | Unit (standalone) | `node test/suite/migration-rules.test.js` |
 | `migration-pipeline.test.js` | End-to-end (embedded configs) | `node test/suite/migration-pipeline.test.js` |
+| `import-source.test.js` | Import command (stub `vscode`) | `node test/suite/import-source.test.js` |
 
 All 28 pipeline tests pass (1.1.9 → 2.1.3 all migrate to 2.1.2.1). Unit tests: 3/3 pass.
 
 ### Importer Module (`abm/importer.js`)
-- `do_migrate()` — **Complete**. Full pipeline: detect version → parse → migrate → backup → write config.ini → apply to target configs
-- `do_import()` — **Stub**. Needs implementation for importing printers from example configs.
+- `do_migrate()` — **Complete**. Full pipeline: detect version → parse → migrate → backup → write config.ini (then offer to apply it)
+- `do_import()` — **Complete**. File picker (Configuration.h, a folder, a Marlin folder, or a whole project; see `abm/importsrc.js`) → detect the old version → migrate to the open project's Marlin version → back up the project's configs → write config.ini. The picked files are never modified. Same-version imports are allowed; configs newer than the project are refused.
 - `parseConfigsToFlatData()` — Parses raw config text to flat format using ConfigSchema
 - `flatDataToConfigIni()` — Converts flat data to config.ini format (lowercase, 40-char padded, `#` comments)
 - `saveConfigIni()` — Wrapper supporting both ConfigSchema and flat data inputs
-- `applyToTargetConfigs()` — **NEW**. Merges migrated flat data into fresh embedded configs for `tgtVer`, writes updated `Configuration.h` / `Configuration_adv.h`
+- `applyToTargetConfigs()` — *Not implemented yet* (migration step 7 above)
 
 ### Refined Plan — Per-Step Conditionals Re-evaluation
 

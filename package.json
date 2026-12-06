@@ -244,6 +244,16 @@
       },
       {
         "category": "Auto Build Marlin",
+        "command": "abm.migrate",
+        "title": "Update Configuration to this Marlin Version"
+      },
+      {
+        "category": "Auto Build Marlin",
+        "command": "abm.import",
+        "title": "Import Old Configuration..."
+      },
+      {
+        "category": "Auto Build Marlin",
         "command": "abm.edit.base",
         "title": "Edit Configuration.h"
       },
@@ -316,6 +326,14 @@
           "when": "abm.active"
         },
         {
+          "command": "abm.migrate",
+          "when": "abm.active"
+        },
+        {
+          "command": "abm.import",
+          "when": "abm.active"
+        },
+        {
           "command": "abm.codeformat",
           "when": "abm.active && editorLangId =~ /c(pp)?/"
         }
@@ -324,8 +342,8 @@
   },
   "scripts": {
     "test": "vscode-test",
-    "test:unit": "node test-migration.js",
-    "test:pipeline": "node test-migration-pipeline.js"
+    "test:unit": "node test/suite/migration-rules.test.js && node test/suite/import-source.test.js",
+    "test:pipeline": "node test/suite/migration-pipeline.test.js"
   },
   "devDependencies": {
     "@types/node": "^10.14.17",
