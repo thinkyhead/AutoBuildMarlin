@@ -231,12 +231,12 @@ function _t203_204_rumba32(config, log, w) {
 function _t204_205_controllerfan(config, log, w) {
   // CONTROLLERFAN_SECS → CONTROLLERFAN_IDLE_TIME
   if ('CONTROLLERFAN_SECS' in config) {
-    _set(config, 'CONTROLLERFAN_IDLE_TIME', config['CONTROLLERFAN_SECS'].value);
+    _set(config, 'CONTROLLERFAN_IDLE_TIME', config['CONTROLLERFAN_SECS'].value, config['CONTROLLERFAN_SECS'].enabled);
     _remove(config, log, 'CONTROLLERFAN_SECS');
   }
   // CONTROLLERFAN_SPEED → CONTROLLERFAN_SPEED_ACTIVE
   if ('CONTROLLERFAN_SPEED' in config) {
-    _set(config, 'CONTROLLERFAN_SPEED_ACTIVE', config['CONTROLLERFAN_SPEED'].value);
+    _set(config, 'CONTROLLERFAN_SPEED_ACTIVE', config['CONTROLLERFAN_SPEED'].value, config['CONTROLLERFAN_SPEED'].enabled);
     _remove(config, log, 'CONTROLLERFAN_SPEED');
   }
   // CONTROLLERFAN_SPEED_Z_ONLY # → CONTROLLER_FAN_USE_Z_ONLY + CONTROLLERFAN_SPEED_ACTIVE #
@@ -287,7 +287,7 @@ function _t205_206_home_bump(config, log, w) {
 function _t205_206_min_probe_edge(config, log, w) {
   // MIN_PROBE_EDGE → PROBING_MARGIN
   if ('MIN_PROBE_EDGE' in config) {
-    _set(config, 'PROBING_MARGIN', config['MIN_PROBE_EDGE'].value);
+    _set(config, 'PROBING_MARGIN', config['MIN_PROBE_EDGE'].value, config['MIN_PROBE_EDGE'].enabled);
     _remove(config, log, 'MIN_PROBE_EDGE');
   }
   // MIN_PROBE_EDGE_* → PROBING_MARGIN_*
@@ -298,7 +298,7 @@ function _t205_206_min_probe_edge(config, log, w) {
       const old = `${p}${d}`;
       if (old in config) {
         const newK = `PROBING_MARGIN_${d}`;
-        _set(config, newK, config[old].value);
+        _set(config, newK, config[old].value, config[old].enabled);
         _remove(config, log, old);
       }
     }
@@ -356,11 +356,11 @@ function _t207_208_tft(config, log, w) {
     log.push('TFT_480x320_SPI → TFT_INTERFACE_SPI + TFT_RES_480x320');
   }
   if ('TFT_LVGL_UI_FSMC' in config) {
-    _set(config, 'TFT_LVGL_UI', config['TFT_LVGL_UI_FSMC'].value);
+    _set(config, 'TFT_LVGL_UI', config['TFT_LVGL_UI_FSMC'].value, config['TFT_LVGL_UI_FSMC'].enabled);
     _remove(config, log, 'TFT_LVGL_UI_FSMC');
   }
   if ('TFT_LVGL_UI_SPI' in config) {
-    _set(config, 'TFT_LVGL_UI', config['TFT_LVGL_UI_SPI'].value);
+    _set(config, 'TFT_LVGL_UI', config['TFT_LVGL_UI_SPI'].value, config['TFT_LVGL_UI_SPI'].enabled);
     _remove(config, log, 'TFT_LVGL_UI_SPI');
   }
   // FSMC_GRAPHICAL_TFT → user picks from MKS_ROBIN_TFT variants, etc.
@@ -466,7 +466,7 @@ function _t2084_209_temp_sensor_redundant(config, log, w) {
   }
   // MAX_REDUNDANT_TEMP_SENSOR_DIFF → TEMP_SENSOR_REDUNDANT_MAX_DIFF
   if ('MAX_REDUNDANT_TEMP_SENSOR_DIFF' in config) {
-    _set(config, 'TEMP_SENSOR_REDUNDANT_MAX_DIFF', config['MAX_REDUNDANT_TEMP_SENSOR_DIFF'].value);
+    _set(config, 'TEMP_SENSOR_REDUNDANT_MAX_DIFF', config['MAX_REDUNDANT_TEMP_SENSOR_DIFF'].value, config['MAX_REDUNDANT_TEMP_SENSOR_DIFF'].enabled);
     _remove(config, log, 'MAX_REDUNDANT_TEMP_SENSOR_DIFF');
   }
 }
@@ -479,12 +479,12 @@ function _t2084_209_temp_sensor_redundant(config, log, w) {
 function _t2091_2092_arc(config, log, w) {
   // MM_PER_ARC_SEGMENT → MAX_ARC_SEGMENT_MM
   if ('MM_PER_ARC_SEGMENT' in config) {
-    _set(config, 'MAX_ARC_SEGMENT_MM', config['MM_PER_ARC_SEGMENT'].value);
+    _set(config, 'MAX_ARC_SEGMENT_MM', config['MM_PER_ARC_SEGMENT'].value, config['MM_PER_ARC_SEGMENT'].enabled);
     _remove(config, log, 'MM_PER_ARC_SEGMENT');
   }
   // MIN_ARC_SEGMENTS → MIN_CIRCLE_SEGMENTS
   if ('MIN_ARC_SEGMENTS' in config) {
-    _set(config, 'MIN_CIRCLE_SEGMENTS', config['MIN_ARC_SEGMENTS'].value);
+    _set(config, 'MIN_CIRCLE_SEGMENTS', config['MIN_ARC_SEGMENTS'].value, config['MIN_ARC_SEGMENTS'].enabled);
     _remove(config, log, 'MIN_ARC_SEGMENTS');
   }
 }
@@ -512,7 +512,7 @@ function _t2092_2093_ptc(config, log, w) {
   for (const old of probeR) {
     if (old in config) {
       const newK = old.replace('PTC_SAMPLE_', 'PTC_PROBE_');
-      _set(config, newK, config[old].value);
+      _set(config, newK, config[old].value, config[old].enabled);
       _remove(config, log, old);
     }
   }
@@ -521,13 +521,13 @@ function _t2092_2093_ptc(config, log, w) {
   for (const old of bedR) {
     if (old in config) {
       const newK = old.replace('BTC_SAMPLE_', 'PTC_BED_');
-      _set(config, newK, config[old].value);
+      _set(config, newK, config[old].value, config[old].enabled);
       _remove(config, log, old);
     }
   }
   // BTC_PROBE_TEMP → PTC_PROBE_TEMP
   if ('BTC_PROBE_TEMP' in config) {
-    _set(config, 'PTC_PROBE_TEMP', config['BTC_PROBE_TEMP'].value);
+    _set(config, 'PTC_PROBE_TEMP', config['BTC_PROBE_TEMP'].value, config['BTC_PROBE_TEMP'].enabled);
     _remove(config, log, 'BTC_PROBE_TEMP');
   }
 }
@@ -550,8 +550,8 @@ function _t2093_2094_bed_tramming(config, log, w) {
   };
   for (const [old, newK] of Object.entries(r))
     if (old in config) {
-      _set(config, newK, config[old].value);
-      _set(config, newK, config[old].value);
+      _set(config, newK, config[old].value, config[old].enabled);
+      _set(config, newK, config[old].value, config[old].enabled);
       _remove(config, log, old);
     }
 }
@@ -622,7 +622,7 @@ function _laser_trap_cont(config, log, w) {
 function _t2102_211_laser(config, log, w) {
   // LASER_POWER_INLINE_TRAPEZOID → LASER_POWER_TRAP
   if ('LASER_POWER_INLINE_TRAPEZOID' in config) {
-    _set(config, 'LASER_POWER_TRAP', config['LASER_POWER_INLINE_TRAPEZOID'].value);
+    _set(config, 'LASER_POWER_TRAP', config['LASER_POWER_INLINE_TRAPEZOID'].value, config['LASER_POWER_INLINE_TRAPEZOID'].enabled);
     _remove(config, log, 'LASER_POWER_INLINE_TRAPEZOID');
   }
   // L64XX → removed
@@ -641,7 +641,7 @@ function _t211_212_kinematics(config, log, w) {
   const segs = ['POLAR_SEGMENTS_PER_SECOND', 'DELTA_SEGMENTS_PER_SECOND', 'SCARA_SEGMENTS_PER_SECOND', 'ROBOT_SEGMENTS_PER_SECOND'];
   for (const old of segs) {
     if (old in config) {
-      _set(config, 'DEFAULT_SEGMENTS_PER_SECOND', config[old].value);
+      _set(config, 'DEFAULT_SEGMENTS_PER_SECOND', config[old].value, config[old].enabled);
       _remove(config, log, old);
     }
   }
@@ -655,7 +655,7 @@ function _t211_212_kinematics(config, log, w) {
   };
   for (const [old, newK] of Object.entries(r)) {
     if (old in config) {
-      _set(config, newK, config[old].value);
+      _set(config, newK, config[old].value, config[old].enabled);
       _remove(config, log, old);
     }
   }
@@ -665,7 +665,7 @@ function _t211_212_touch_sleep(config, log, w) {
   // TOUCH_IDLE_SLEEP → TOUCH_IDLE_SLEEP_MINS (value / 60)
   if ('TOUCH_IDLE_SLEEP' in config) {
     const v = parseInt(config['TOUCH_IDLE_SLEEP'].value) || 0;
-    _set(config, 'TOUCH_IDLE_SLEEP_MINS', String(Math.round(v / 60)));
+    _set(config, 'TOUCH_IDLE_SLEEP_MINS', String(Math.round(v / 60)), config['TOUCH_IDLE_SLEEP'].enabled);
     _remove(config, log, 'TOUCH_IDLE_SLEEP');
     log.push('TOUCH_IDLE_SLEEP → TOUCH_IDLE_SLEEP_MINS (seconds→minutes)');
   }
@@ -675,7 +675,7 @@ function _t211_212_lcd_backlight(config, log, w) {
   // LCD_BACKLIGHT_TIMEOUT → LCD_BACKLIGHT_TIMEOUT_MINS (seconds→minutes)
   if ('LCD_BACKLIGHT_TIMEOUT' in config) {
     const v = parseInt(config['LCD_BACKLIGHT_TIMEOUT'].value) || 0;
-    _set(config, 'LCD_BACKLIGHT_TIMEOUT_MINS', String(Math.round(v / 60)));
+    _set(config, 'LCD_BACKLIGHT_TIMEOUT_MINS', String(Math.round(v / 60)), config['LCD_BACKLIGHT_TIMEOUT'].enabled);
     _remove(config, log, 'LCD_BACKLIGHT_TIMEOUT');
     log.push('LCD_BACKLIGHT_TIMEOUT → LCD_BACKLIGHT_TIMEOUT_MINS (seconds→minutes)');
   }
@@ -684,12 +684,12 @@ function _t211_212_lcd_backlight(config, log, w) {
 function _t211_212_lin_advance(config, log, w) {
   // EXTRA_LIN_ADVANCE_K → ADVANCE_K_EXTRA
   if ('EXTRA_LIN_ADVANCE_K' in config) {
-    _set(config, 'ADVANCE_K_EXTRA', config['EXTRA_LIN_ADVANCE_K'].value);
+    _set(config, 'ADVANCE_K_EXTRA', config['EXTRA_LIN_ADVANCE_K'].value, config['EXTRA_LIN_ADVANCE_K'].enabled);
     _remove(config, log, 'EXTRA_LIN_ADVANCE_K');
   }
   // LIN_ADVANCE_K → ADVANCE_K
   if ('LIN_ADVANCE_K' in config) {
-    _set(config, 'ADVANCE_K', config['LIN_ADVANCE_K'].value);
+    _set(config, 'ADVANCE_K', config['LIN_ADVANCE_K'].value, config['LIN_ADVANCE_K'].enabled);
     _remove(config, log, 'LIN_ADVANCE_K');
   }
 }
@@ -700,7 +700,7 @@ function _t211_212_tmc_current(config, log, w) {
   for (const a of axes_cur) {
     const old = `${a}_MAX_CURRENT`;
     if (old in config) {
-      _set(config, `${a}_CURRENT`, config[old].value);
+      _set(config, `${a}_CURRENT`, config[old].value, config[old].enabled);
       _remove(config, log, old);
     }
   }
@@ -713,7 +713,7 @@ function _t211_212_tmc_rsense(config, log, w) {
     const old = `${a}_SENSE_RESISTOR`;
     if (old in config) {
       const v = parseFloat(config[old].value) || 0;
-      _set(config, `${a}_RSENSE`, String(v / 1000.0));
+      _set(config, `${a}_RSENSE`, String(v / 1000.0), config[old].enabled);
       _remove(config, log, old);
     }
   }
@@ -756,14 +756,14 @@ function _t2121_2122_disable_inactive_axes(config, log, w) {
     const old = `DISABLE_INACTIVE_${a}`;
     if (old in config) {
       const newK = `DISABLE_IDLE_${a}`;
-      _set(config, newK, config[old].value);
-      _set(config, newK, config[old].value);
+      _set(config, newK, config[old].value, config[old].enabled);
+      _set(config, newK, config[old].value, config[old].enabled);
       _remove(config, log, old);
     }
   }
   // DISABLE_INACTIVE_EXTRUDER → DISABLE_OTHER_EXTRUDERS
   if ('DISABLE_INACTIVE_EXTRUDER' in config) {
-    _set(config, 'DISABLE_OTHER_EXTRUDERS', config['DISABLE_INACTIVE_EXTRUDER'].value);
+    _set(config, 'DISABLE_OTHER_EXTRUDERS', config['DISABLE_INACTIVE_EXTRUDER'].value, config['DISABLE_INACTIVE_EXTRUDER'].enabled);
     _remove(config, log, 'DISABLE_INACTIVE_EXTRUDER');
   }
 }
@@ -773,7 +773,7 @@ function _t2121_2122_tmc_spi(config, log, w) {
   const r = { 'TMC_SW_MOSI': 'TMC_SPI_MOSI', 'TMC_SW_MISO': 'TMC_SPI_MISO', 'TMC_SW_SCK': 'TMC_SPI_SCK' };
   for (const [old, newK] of Object.entries(r)) {
     if (old in config) {
-      _set(config, newK, config[old].value);
+      _set(config, newK, config[old].value, config[old].enabled);
       _remove(config, log, old);
     }
   }
@@ -782,7 +782,7 @@ function _t2121_2122_tmc_spi(config, log, w) {
 function _t2121_2122_stepper_timeout(config, log, w) {
   // DEFAULT_STEPPER_DEACTIVE_TIME → DEFAULT_STEPPER_TIMEOUT_SEC
   if ('DEFAULT_STEPPER_DEACTIVE_TIME' in config) {
-    _set(config, 'DEFAULT_STEPPER_TIMEOUT_SEC', config['DEFAULT_STEPPER_DEACTIVE_TIME'].value);
+    _set(config, 'DEFAULT_STEPPER_TIMEOUT_SEC', config['DEFAULT_STEPPER_DEACTIVE_TIME'].value, config['DEFAULT_STEPPER_DEACTIVE_TIME'].enabled);
     _remove(config, log, 'DEFAULT_STEPPER_DEACTIVE_TIME');
   }
 }
@@ -790,7 +790,7 @@ function _t2121_2122_stepper_timeout(config, log, w) {
 function _t2121_2122_folder_sorting(config, log, w) {
   // FOLDER_SORTING → SDSORT_FOLDERS
   if ('FOLDER_SORTING' in config) {
-    _set(config, 'SDSORT_FOLDERS', config['FOLDER_SORTING'].value);
+    _set(config, 'SDSORT_FOLDERS', config['FOLDER_SORTING'].value, config['FOLDER_SORTING'].enabled);
     _remove(config, log, 'FOLDER_SORTING');
   }
 }
@@ -798,7 +798,7 @@ function _t2121_2122_folder_sorting(config, log, w) {
 function _t2121_2122_btt_mini(config, log, w) {
   // BTT_MINI_12864_V1 → BTT_MINI_12864
   if ('BTT_MINI_12864_V1' in config) {
-    _set(config, 'BTT_MINI_12864', config['BTT_MINI_12864_V1'].value);
+    _set(config, 'BTT_MINI_12864', config['BTT_MINI_12864_V1'].value, config['BTT_MINI_12864_V1'].enabled);
     _remove(config, log, 'BTT_MINI_12864_V1');
   }
 }
@@ -809,7 +809,7 @@ function _t2125_2126_pid_case(config, log, w) {
         pidUpper = ['DEFAULT_KP', 'DEFAULT_KI', 'DEFAULT_KD', 'DEFAULT_KF', 'DEFAULT_KC', 'DEFAULT_KP_LIST', 'DEFAULT_KI_LIST', 'DEFAULT_KD_LIST'];
   for (let i = 0; i < pidLower.length; i++) {
     if (pidLower[i] in config) {
-      _set(config, pidUpper[i], config[pidLower[i]].value);
+      _set(config, pidUpper[i], config[pidLower[i]].value, config[pidLower[i]].enabled);
       _remove(config, log, pidLower[i]);
     }
   }
@@ -818,7 +818,7 @@ function _t2125_2126_pid_case(config, log, w) {
         bedKUpper = ['DEFAULT_BED_KP', 'DEFAULT_BED_KI', 'DEFAULT_BED_KD'];
   for (let i = 0; i < bedKLower.length; i++) {
     if (bedKLower[i] in config) {
-      _set(config, bedKUpper[i], config[bedKLower[i]].value);
+      _set(config, bedKUpper[i], config[bedKLower[i]].value, config[bedKLower[i]].enabled);
       _remove(config, log, bedKLower[i]);
     }
   }
@@ -827,7 +827,7 @@ function _t2125_2126_pid_case(config, log, w) {
         chKUpper = ['DEFAULT_CHAMBER_KP', 'DEFAULT_CHAMBER_KI', 'DEFAULT_CHAMBER_KD'];
   for (let i = 0; i < chKLower.length; i++) {
     if (chKLower[i] in config) {
-      _set(config, chKUpper[i], config[chKLower[i]].value);
+      _set(config, chKUpper[i], config[chKLower[i]].value, config[chKLower[i]].enabled);
       _remove(config, log, chKLower[i]);
     }
   }
@@ -891,11 +891,11 @@ function _t2125_213b1_disable_axes(config, log, w) {
 }
 
 function _t2125_213b1_milliseconds_preheat(config, log, w) {
-  // MILLISECONDS_PREHEAT_TIME → PREHEAT_TIME_HOTEND_MS + PREHEAT_TIME_BED_MS
+  // MILLISECONDS_PREHEAT_TIME → PREHEAT_TIME_HOTEND_MS (Changes.h). PREHEAT_TIME_BED_MS is a new
+  // option, not a part of the old one, so it stays as it is.
   if ('MILLISECONDS_PREHEAT_TIME' in config) {
-    const v = config['MILLISECONDS_PREHEAT_TIME'].value;
-    _set(config, 'PREHEAT_TIME_HOTEND_MS', v);
-    _set(config, 'PREHEAT_TIME_BED_MS', v);
+    const old = config['MILLISECONDS_PREHEAT_TIME'];
+    _set(config, 'PREHEAT_TIME_HOTEND_MS', old.value, old.enabled);
     _remove(config, log, 'MILLISECONDS_PREHEAT_TIME');
   }
 }
