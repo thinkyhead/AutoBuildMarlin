@@ -253,6 +253,9 @@ Pre-downloaded default configurations for each Marlin version, used to:
 | `migration-pipeline.test.js` | End-to-end (embedded configs) | `node test/suite/migration-pipeline.test.js` |
 | `import-source.test.js` | Import command (stub `vscode`) | `node test/suite/import-source.test.js` |
 | `changes.test.js` | Changes-only migration (embedded configs) | `node test/suite/changes.test.js` |
+| `changes-h.test.js` | Changes.h renames, enabled state through rules | `node test/suite/changes-h.test.js` |
+
+To compare the JS rules with Marlin's `config-migrate.py` on every embedded release (needs a full Marlin clone with tags): `node test/tools/compare-engines.js --repo <Marlin clone>`.
 | `flatdata.test.js` | Flat data / config.ini | `node test/suite/flatdata.test.js` |
 
 All 28 pipeline tests pass (1.1.9 → 2.1.3 all migrate to 2.1.2.1). Unit tests: 3/3 pass.
@@ -261,6 +264,7 @@ All 28 pipeline tests pass (1.1.9 → 2.1.3 all migrate to 2.1.2.1). Unit tests:
 - `do_migrate()` — **Complete**. Full pipeline: detect version → parse → migrate → backup → write config.ini (then offer to apply it)
 - `do_import()` — **Complete**. File picker (Configuration.h, a folder, a Marlin folder, or a whole project; see `abm/importsrc.js`) → detect the old version → migrate to the open project's Marlin version → back up the project's configs → write config.ini. The picked files are never modified. Same-version imports are allowed; configs newer than the project are refused.
 - `parseConfigsToFlatData()` (`abm/flatdata.js`) — Parses raw config text to flat format using ConfigSchema. `enabled` means `#define`d (never the `#if` result); migration keeps what the user wrote.
+- `abm/changes-h.js` — Reads the renames from the open project's `Changes.h` and `SanityCheck.h` (`#error "X is now Y."`, a port of `changes_renames()` in Marlin's `config-migrate.py`, same 311 renames on bugfix-2.1.x) and applies them after the rule chain, converting values where Marlin says how (`MINIMUM_STEPPER_PULSE` x 1000, `TOUCH_IDLE_SLEEP` to minutes). Other renames that need more than a new name become warnings.
 - `abm/changes.js` — Finds the stock release a config started from (embedded `configs/<ver>/`, matching `CONFIGURATION_H_VERSION`, fewest differences) and keeps only the options the user changed. Only the changes are migrated, so old defaults aren't re-applied over new ones and options that no longer exist aren't carried. Disabled changes are written as `name = off`. With no matching release, every option is migrated and a warning says so.
 - `flatDataToConfigIni()` — Converts flat data to config.ini format (lowercase, 40-char padded, `#` comments)
 - `saveConfigIni()` — Wrapper supporting both ConfigSchema and flat data inputs

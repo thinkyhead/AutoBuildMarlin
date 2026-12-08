@@ -69,6 +69,7 @@ function write(dir, name, text) {
 function makeOld(name, ver, opts = {}) {
   const dir = path.join(tmpRoot, name);
   let cfg = embedded(ver, 'Configuration.h');
+  for (const n of opts.enable || []) cfg = cfg.replace(new RegExp(`^//(#define ${n}\\b)`, 'm'), '$1');
   cfg = cfg.replace(/^#define DEFAULT_AXIS_STEPS_PER_UNIT .*$/m, '#define DEFAULT_AXIS_STEPS_PER_UNIT   { 81, 82, 401, 93 }');
   write(dir, 'Configuration.h', opts.hexOverride ? cfg.replace(/^(#define CONFIGURATION_H_VERSION\s+)\S+/m, `$1${opts.hexOverride}`) : cfg);
   if (!opts.noAdv) write(dir, 'Configuration_adv.h', embedded(ver, 'Configuration_adv.h'));
@@ -81,6 +82,7 @@ function makeWorkspace(name, ver, hex) {
   write(m, 'Configuration.h', embedded(ver, 'Configuration.h'));
   write(m, 'Configuration_adv.h', embedded(ver, 'Configuration_adv.h'));
   write(path.join(m, 'src', 'inc'), 'Version.h', `#define SHORT_BUILD_VERSION "test"\n#define MARLIN_HEX_VERSION ${hex}\n`);
+  write(path.join(m, 'src', 'inc'), 'Changes.h', '#if 0\n#elif defined(Z_PROBE_END_SCRIPT)\n  #error "Z_PROBE_END_SCRIPT is now EVENT_GCODE_AFTER_G29."\n#endif\n');
   return wr;
 }
 
@@ -159,6 +161,18 @@ const TESTS = [
       const bk = path.join(wr, 'config', 'backup');
       if (!fs.existsSync(bk) || !fs.readdirSync(bk).some(d => d.startsWith('pre-migrate-'))) e.push('project configs were not backed up');
       if (sha(path.join(old, 'Configuration.h')) !== before) e.push('picked Configuration.h was modified');
+      return e;
+    }
+  },
+  {
+    name: 'do_import: renames listed in the project\'s Changes.h are applied',
+    run: async () => {
+      const e = [], old = makeOld('oldren', '2.0.9.5', { enable: ['Z_PROBE_END_SCRIPT'] }), wr = makeWorkspace('ws5', '2.1.3', '02010301');
+      openWorkspace(wr); resetUI(old);
+      await require('../../abm/importer').do_import();
+      const text = fs.readFileSync(path.join(wr, 'Marlin', 'config.ini'), 'utf8');
+      if (!/^event_gcode_after_g29\s+=/m.test(text)) e.push('event_gcode_after_g29 should be a live line');
+      if (/z_probe_end_script/.test(text)) e.push('z_probe_end_script should be gone');
       return e;
     }
   },

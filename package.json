@@ -342,7 +342,7 @@
   },
   "scripts": {
     "test": "vscode-test",
-    "test:unit": "node test/suite/migration-rules.test.js && node test/suite/flatdata.test.js && node test/suite/import-source.test.js && node test/suite/changes.test.js",
+    "test:unit": "node test/suite/migration-rules.test.js && node test/suite/flatdata.test.js && node test/suite/import-source.test.js && node test/suite/changes.test.js && node test/suite/changes-h.test.js",
     "test:pipeline": "node test/suite/migration-pipeline.test.js"
   },
   "devDependencies": {

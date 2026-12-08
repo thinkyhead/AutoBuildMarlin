@@ -34,7 +34,8 @@ const vscode = require('vscode'),
 
 // Config text <-> flat data (no VSCode dependency, so tests can use it)
 const { parseConfigsToFlatData, flatDataToConfigIni } = require('./flatdata');
-const stock = require('./changes');
+const stock = require('./changes'),
+  changesH = require('./changes-h');
 
 // ============================================================
 // Internal helpers
@@ -249,6 +250,11 @@ async function doMigration(fromVer, toVer, src) {
   // stock configs let us tell the user's changes from the defaults they started with.
   const base = stock.findStockBase(data, srcHex, stock.listStockReleases(path.join(__dirname, '..', 'configs')));
   const result = migRules.migrateConfig(base ? base.changes : data, srcVer, tgtVer);
+  // Renames the chain doesn't know: the open project's Changes.h and SanityCheck.h list them all
+  const incDir = path.join(wr, 'Marlin', 'src', 'inc');
+  changesH.applyRenames(result.config,
+    changesH.parseRenames(safeRead(path.join(incDir, 'Changes.h')) + safeRead(path.join(incDir, 'SanityCheck.h'))),
+    result.log, result.warnings);
   if (base)
     result.log.unshift(`Based on stock ${base.version}: ${Object.keys(base.changes).length} of ${Object.keys(data).length} options changed`);
   else

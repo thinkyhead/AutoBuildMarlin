@@ -508,6 +508,10 @@ over the new ones and carry options that no longer exist.
   the newer release on a tie. 2.1.2.6 and 2.1.2.7 share a config version, for example, but are different files.
 - **Turning options off:** an option the user disabled that the stock files enable is a change. config.ini
   can't comment it out (comments are ignored), so it is written as `name = off`.
+- **Renames from Changes.h:** after the rule chain, the renames listed in the open project's `Changes.h` and
+  `SanityCheck.h` are applied (`abm/changes-h.js`). This covers every rename Marlin documents, including the
+  ones the rule chain has no entry for. Renames whose message says more than "X is now Y" are applied only
+  when the value conversion is known (`MINIMUM_STEPPER_PULSE`, `TOUCH_IDLE_SLEEP`); the rest are warnings.
 - **No stock release:** (a config version older than every embedded release) every option is migrated, and
   the result carries a warning.
 
