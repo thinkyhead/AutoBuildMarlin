@@ -252,13 +252,16 @@ Pre-downloaded default configurations for each Marlin version, used to:
 | `migration-rules.test.js` | Unit (standalone) | `node test/suite/migration-rules.test.js` |
 | `migration-pipeline.test.js` | End-to-end (embedded configs) | `node test/suite/migration-pipeline.test.js` |
 | `import-source.test.js` | Import command (stub `vscode`) | `node test/suite/import-source.test.js` |
+| `changes.test.js` | Changes-only migration (embedded configs) | `node test/suite/changes.test.js` |
+| `flatdata.test.js` | Flat data / config.ini | `node test/suite/flatdata.test.js` |
 
 All 28 pipeline tests pass (1.1.9 → 2.1.3 all migrate to 2.1.2.1). Unit tests: 3/3 pass.
 
 ### Importer Module (`abm/importer.js`)
 - `do_migrate()` — **Complete**. Full pipeline: detect version → parse → migrate → backup → write config.ini (then offer to apply it)
 - `do_import()` — **Complete**. File picker (Configuration.h, a folder, a Marlin folder, or a whole project; see `abm/importsrc.js`) → detect the old version → migrate to the open project's Marlin version → back up the project's configs → write config.ini. The picked files are never modified. Same-version imports are allowed; configs newer than the project are refused.
-- `parseConfigsToFlatData()` — Parses raw config text to flat format using ConfigSchema
+- `parseConfigsToFlatData()` (`abm/flatdata.js`) — Parses raw config text to flat format using ConfigSchema. `enabled` means `#define`d (never the `#if` result); migration keeps what the user wrote.
+- `abm/changes.js` — Finds the stock release a config started from (embedded `configs/<ver>/`, matching `CONFIGURATION_H_VERSION`, fewest differences) and keeps only the options the user changed. Only the changes are migrated, so old defaults aren't re-applied over new ones and options that no longer exist aren't carried. Disabled changes are written as `name = off`. With no matching release, every option is migrated and a warning says so.
 - `flatDataToConfigIni()` — Converts flat data to config.ini format (lowercase, 40-char padded, `#` comments)
 - `saveConfigIni()` — Wrapper supporting both ConfigSchema and flat data inputs
 - `applyToTargetConfigs()` — *Not implemented yet* (migration step 7 above)

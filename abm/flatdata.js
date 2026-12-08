@@ -50,13 +50,16 @@ function parseConfigsToFlatData(configText, configAdvText) {
  * Convert flat config data to config.ini format string.
  * Uses the standard Marlin config.ini format: lowercase names padded
  * to 40 characters, ` = `, then the value. Switch-type items (empty
- * values) are written as `on`. Disabled options use `#` comment prefix.
+ * values) are written as `on`. Disabled options use `#` comment prefix, or with
+ * `opts.off` they are written as `name = off`, which turns the option off when applied.
  *
  * @param {object} data     Flat config data: { 'OPTION': { value, enabled }, ... }
  * @param {object} [opts]   Options
  * @param {boolean}[opts.sections]  Include a [config:*] section header
  * @param {string}  [opts.key]      Section key when sections=true (default 'basic')
  * @param {boolean}[opts.header]    Include the standard header block (default true)
+ * @param {boolean}[opts.off]       Write disabled options as `name = off` lines instead of comments.
+ *                                  Use for changes only: the stock files may have them enabled.
  * @returns {string}        config.ini content
  */
 function flatDataToConfigIni(data, opts = {}) {
@@ -87,7 +90,11 @@ function flatDataToConfigIni(data, opts = {}) {
     ini += fmt(name.toLowerCase(), String(val)) + '\n';
   }
 
-  if (disabled.length) {
+  if (disabled.length && opts.off) {
+    ini += '\n#\n# Options to turn off\n#\n';
+    for (const [name] of disabled) ini += fmt(name.toLowerCase(), 'off') + '\n';
+  }
+  else if (disabled.length) {
     ini += '\n#\n# Disabled options\n#\n';
     for (const [name, item] of disabled) {
       let val = item.value;

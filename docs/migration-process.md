@@ -496,6 +496,23 @@ This requires tracking `userSet: true` flag in flat data for options the user ex
 
 ---
 
+## Changes Only
+
+The old config's options are not all migrated. `abm/changes.js` finds the embedded stock release the
+files started from and keeps only what differs: options turned on or off, changed values of enabled
+options, and options the stock files don't have. Migrating everything would re-apply the old defaults
+over the new ones and carry options that no longer exist.
+
+- **Finding the stock release:** the releases in `configs/` whose `CONFIGURATION_H_VERSION` equals the user's
+  (or, if none, the newest earlier ones) are compared with the user's flat data; the fewest differences wins,
+  the newer release on a tie. 2.1.2.6 and 2.1.2.7 share a config version, for example, but are different files.
+- **Turning options off:** an option the user disabled that the stock files enable is a change. config.ini
+  can't comment it out (comments are ignored), so it is written as `name = off`.
+- **No stock release:** (a config version older than every embedded release) every option is migrated, and
+  the result carries a warning.
+
+---
+
 ## Current Limitations & Known Issues
 
 | Issue | Location | Impact |

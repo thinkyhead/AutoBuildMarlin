@@ -152,9 +152,9 @@ const TESTS = [
       if (!fs.existsSync(ini)) return e.concat('config.ini was not written');
       const text = fs.readFileSync(ini, 'utf8');
       if (!/^default_axis_steps_per_unit\s+=\s+\{ 81, 82, 401, 93 \}$/m.test(text)) e.push('user DEFAULT_AXIS_STEPS_PER_UNIT is not a live line in config.ini');
-      // Most of a stock config's options are #define'd; they must not come out as comments
-      const live = text.split('\n').filter(l => /^\w/.test(l)).length;
-      if (live < 500) e.push(`only ${live} live lines in config.ini`);
+      // Only the user's change is migrated, not the whole old config
+      const live = text.split('\n').filter(l => /^\w/.test(l)).filter(l => !/^ini_use_config/.test(l));
+      if (live.length !== 1) e.push(`expected only the user's change in config.ini, got ${live.length} live lines: ${live.slice(0, 5).join(' | ')}`);
       if (!ui.info.some(m => m.startsWith('Config imported 2.0.9.5 → 2.1.3.1'))) e.push('expected "Config imported 2.0.9.5 → 2.1.3.1", got ' + JSON.stringify(ui.info));
       const bk = path.join(wr, 'config', 'backup');
       if (!fs.existsSync(bk) || !fs.readdirSync(bk).some(d => d.startsWith('pre-migrate-'))) e.push('project configs were not backed up');

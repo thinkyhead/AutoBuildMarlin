@@ -34,6 +34,7 @@ const vscode = require('vscode'),
 
 // Config text <-> flat data (no VSCode dependency, so tests can use it)
 const { parseConfigsToFlatData, flatDataToConfigIni } = require('./flatdata');
+const stock = require('./changes');
 
 // ============================================================
 // Internal helpers
@@ -85,7 +86,7 @@ function loadWorkspaceConfigs(src) {
  * @param {string} wr       Workspace root
  * @returns {string}        Path to the written config.ini
  */
-function saveConfigIni(data, wr) {
+function saveConfigIni(data, wr, opts = {}) {
   const fmt = (name, val) => String(name).padEnd(40) + ' = ' + String(val);
 
   let ini = '#\n# Marlin Firmware\n# config.ini — Options to apply before the build\n#\n';
@@ -96,7 +97,7 @@ function saveConfigIni(data, wr) {
   ini += '\n[config:basic]\n';
 
   // Append formatted options without the header block
-  ini += flatDataToConfigIni(data, { header: false });
+  ini += flatDataToConfigIni(data, { header: false, off: opts.off });
 
   const iniPath = path.join(wr, 'Marlin', 'config.ini');
   fs.writeFileSync(iniPath, ini, 'utf8');
@@ -243,8 +244,15 @@ async function doMigration(fromVer, toVer, src) {
     return { success: false };
   }
 
-  // --- Step 3: Run migration transforms ---
-  const result = migRules.migrateConfig(data, srcVer, tgtVer);
+  // --- Step 3: Find what the user changed, and run the migration transforms on that ---
+  // Migrating every option would re-apply the old defaults over the new ones. The embedded
+  // stock configs let us tell the user's changes from the defaults they started with.
+  const base = stock.findStockBase(data, srcHex, stock.listStockReleases(path.join(__dirname, '..', 'configs')));
+  const result = migRules.migrateConfig(base ? base.changes : data, srcVer, tgtVer);
+  if (base)
+    result.log.unshift(`Based on stock ${base.version}: ${Object.keys(base.changes).length} of ${Object.keys(data).length} options changed`);
+  else
+    result.warnings.unshift(`No stock configuration found for ${srcVer}, so every option was migrated, including defaults from that version.`);
 
   // --- Step 4: Back up old configs ---
   let backupDir = null;
@@ -256,7 +264,7 @@ async function doMigration(fromVer, toVer, src) {
   }
 
   // --- Step 5: Write migrated config.ini ---
-  const iniPath = saveConfigIni(result.config, wr);
+  const iniPath = saveConfigIni(result.config, wr, { off: !!base });
 
   // --- Step 6: Show results ---
   showMigrationResult(result, srcVer, tgtVer, backupDir, verb);
