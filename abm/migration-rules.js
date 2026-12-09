@@ -183,8 +183,8 @@ function _t201_202_dgus(config, log, w) {
     w.push('⚠️ DGUS_LCD → DGUS_LCD_UI_ORIGIN, DGUS_LCD_UI_FYSETC, or DGUS_LCD_UI_HIPRECY — pick one');
     delete config['DGUS_LCD'];
     // Default to ORIGIN; user must verify
-    _set(config, 'DGUS_LCD_UI_ORIGIN', 'true');
-    log.push('DGUS_LCD → DGUS_LCD_UI_ORIGIN (default — verify)');
+    _set(config, 'DGUS_LCD_UI', 'ORIGIN');
+    log.push('DGUS_LCD → DGUS_LCD_UI ORIGIN (default — verify)');
   }
 }
 
@@ -242,8 +242,8 @@ function _t204_205_controllerfan(config, log, w) {
   // CONTROLLERFAN_SPEED_Z_ONLY # → CONTROLLER_FAN_USE_Z_ONLY + CONTROLLERFAN_SPEED_ACTIVE #
   if ('CONTROLLERFAN_SPEED_Z_ONLY' in config) {
     const v = config['CONTROLLERFAN_SPEED_Z_ONLY'];
-    _set(config, 'CONTROLLER_FAN_USE_Z_ONLY', 'true');
-    _set(config, 'CONTROLLERFAN_SPEED_ACTIVE', v.value);
+    _set(config, 'CONTROLLER_FAN_USE_Z_ONLY', 'true', v.enabled);
+    _set(config, 'CONTROLLERFAN_SPEED_ACTIVE', v.value, v.enabled);
     _remove(config, log, 'CONTROLLERFAN_SPEED_Z_ONLY');
     log.push('CONTROLLERFAN_SPEED_Z_ONLY → CONTROLLER_FAN_USE_Z_ONLY + CONTROLLERFAN_SPEED_ACTIVE');
   }
@@ -355,6 +355,12 @@ function _t207_208_tft(config, log, w) {
     _remove(config, log, 'TFT_480x320_SPI');
     log.push('TFT_480x320_SPI → TFT_INTERFACE_SPI + TFT_RES_480x320');
   }
+  // GRAPHICAL_TFT_ROTATE_180 → TFT_ROTATION TFT_ROTATE_180
+  if ('GRAPHICAL_TFT_ROTATE_180' in config) {
+    _set(config, 'TFT_ROTATION', 'TFT_ROTATE_180', config['GRAPHICAL_TFT_ROTATE_180'].enabled);
+    _remove(config, log, 'GRAPHICAL_TFT_ROTATE_180');
+    log.push('GRAPHICAL_TFT_ROTATE_180 → TFT_ROTATION TFT_ROTATE_180');
+  }
   if ('TFT_LVGL_UI_FSMC' in config) {
     _set(config, 'TFT_LVGL_UI', config['TFT_LVGL_UI_FSMC'].value, config['TFT_LVGL_UI_FSMC'].enabled);
     _remove(config, log, 'TFT_LVGL_UI_FSMC');
@@ -405,10 +411,10 @@ function _t207_208_touch_cal(config, log, w) {
         ycal = config['XPT2046_Y_CALIBRATION'],
         xoff = config['XPT2046_X_OFFSET'],
         yoff = config['XPT2046_Y_OFFSET'];
-  if (xcal) { _set(config, 'TOUCH_CALIBRATION_X', xcal.value); _remove(config, log, 'XPT2046_X_CALIBRATION'); }
-  if (ycal) { _set(config, 'TOUCH_CALIBRATION_Y', ycal.value); _remove(config, log, 'XPT2046_Y_CALIBRATION'); }
-  if (xoff) { _set(config, 'TOUCH_OFFSET_X', xoff.value); _remove(config, log, 'XPT2046_X_OFFSET'); }
-  if (yoff) { _set(config, 'TOUCH_OFFSET_Y', yoff.value); _remove(config, log, 'XPT2046_Y_OFFSET'); }
+  if (xcal) { _set(config, 'TOUCH_CALIBRATION_X', xcal.value, xcal.enabled); _remove(config, log, 'XPT2046_X_CALIBRATION'); }
+  if (ycal) { _set(config, 'TOUCH_CALIBRATION_Y', ycal.value, ycal.enabled); _remove(config, log, 'XPT2046_Y_CALIBRATION'); }
+  if (xoff) { _set(config, 'TOUCH_OFFSET_X', xoff.value, xoff.enabled); _remove(config, log, 'XPT2046_X_OFFSET'); }
+  if (yoff) { _set(config, 'TOUCH_OFFSET_Y', yoff.value, yoff.enabled); _remove(config, log, 'XPT2046_Y_OFFSET'); }
 }
 
 function _t207_208_mmu2(config, log, w) {
@@ -443,8 +449,9 @@ function _t2081_2082_neopixel(config, log, w) {
   // NEOPIXEL_BKGD_LED_INDEX → NEOPIXEL_BKGD_INDEX_FIRST, NEOPIXEL_BKGD_INDEX_LAST
   if ('NEOPIXEL_BKGD_LED_INDEX' in config) {
     const v = config['NEOPIXEL_BKGD_LED_INDEX'].value;
-    _set(config, 'NEOPIXEL_BKGD_INDEX_FIRST', v);
-    _set(config, 'NEOPIXEL_BKGD_INDEX_LAST', v);
+    const on = config['NEOPIXEL_BKGD_LED_INDEX'].enabled;
+    _set(config, 'NEOPIXEL_BKGD_INDEX_FIRST', v, on);
+    _set(config, 'NEOPIXEL_BKGD_INDEX_LAST', v, on);
     _remove(config, log, 'NEOPIXEL_BKGD_LED_INDEX');
     log.push('NEOPIXEL_BKGD_LED_INDEX → NEOPIXEL_BKGD_INDEX_FIRST + LAST');
   }

@@ -138,6 +138,25 @@ const TESTS = [
     }
   },
   {
+    name: 'rules: renames that were missing or forced on keep their state and value',
+    run: () => {
+      const e = [], on = v => ({ value: v, enabled: true }), off = v => ({ value: v, enabled: false });
+      const chk = (cfg, from, to, name, value, enabled) => {
+        const o = rules.migrateConfig(cfg, from, to).config[name];
+        if (!o) e.push(`${name} missing`);
+        else if (o.enabled !== enabled || (value !== undefined && o.value !== value)) e.push(`${name}: expected ${value}/${enabled}, got ${JSON.stringify(o)}`);
+      };
+      chk({ GRAPHICAL_TFT_ROTATE_180: on('') }, '2.0.7', '2.0.8', 'TFT_ROTATION', 'TFT_ROTATE_180', true);
+      chk({ GRAPHICAL_TFT_ROTATE_180: off('') }, '2.0.7', '2.0.8', 'TFT_ROTATION', 'TFT_ROTATE_180', false);
+      chk({ DGUS_LCD: on('') }, '2.0.1', '2.0.2', 'DGUS_LCD_UI', 'ORIGIN', true);
+      chk({ NEOPIXEL_BKGD_LED_INDEX: off('3') }, '2.0.8.1', '2.0.8.2', 'NEOPIXEL_BKGD_INDEX_LAST', '3', false);
+      chk({ NEOPIXEL_BKGD_LED_INDEX: on('3') }, '2.0.8.1', '2.0.8.2', 'NEOPIXEL_BKGD_INDEX_FIRST', '3', true);
+      chk({ XPT2046_X_OFFSET: off('5') }, '2.0.7', '2.0.8', 'TOUCH_OFFSET_X', '5', false);
+      chk({ CONTROLLERFAN_SPEED_Z_ONLY: off('127') }, '2.0.4', '2.0.5', 'CONTROLLER_FAN_USE_Z_ONLY', undefined, false);
+      return e;
+    }
+  },
+  {
     name: 'rules: MILLISECONDS_PREHEAT_TIME becomes only PREHEAT_TIME_HOTEND_MS',
     run: () => {
       const out = rules.migrateConfig({ MILLISECONDS_PREHEAT_TIME: { value: '5000', enabled: true } }, '2.1.2.5', '2.1.3').config;

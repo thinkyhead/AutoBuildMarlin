@@ -16,7 +16,7 @@
  * anything on because of that.
  *
  * Usage:
- *   node test/tools/compare-engines.js --repo ~/Marlin [--to bugfix-2.1.x] [--off] [2.0.9.5 2.1.2.7 ...]
+ *   node test/tools/compare-engines.js --repo ~/Marlin [--to bugfix-2.1.x] [--off] [--verbose] [2.0.9.5 2.1.2.7 ...]
  *   (default releases: all embedded releases from 2.0.0 on)
  */
 
@@ -43,6 +43,7 @@ const { parseConfigsToFlatData, flatDataToConfigIni } = require('../../abm/flatd
 // --- Arguments ---
 const args = process.argv.slice(2);
 const opt = n => { const i = args.indexOf(n); return i < 0 ? null : args.splice(i, 2)[1]; };
+const verbose = args.includes('--verbose') && args.splice(args.indexOf('--verbose'), 1).length > 0;
 const off = args.includes('--off') && args.splice(args.indexOf('--off'), 1).length > 0;
 const repo = opt('--repo'), target = opt('--to') || 'bugfix-2.1.x';
 if (!repo) { console.error('Usage: node test/tools/compare-engines.js --repo <Marlin clone> [--to REV] [release ...]'); process.exit(2); }
@@ -87,10 +88,14 @@ for (const ver of wanted) {
   for (const f of FILES) fs.writeFileSync(path.join(inDir, f), user[f]);
 
   // config-migrate.py
-  let py;
+  let py, stale = [];
   try {
     cp.execFileSync('python3', [script, inDir, '--to', target, '-o', outDir, '--repo', repo], { encoding: 'utf8', stdio: 'pipe', maxBuffer: 1 << 28 });
-    py = enabledNames(parseConfigsToFlatData(fs.readFileSync(path.join(outDir, FILES[0]), 'utf8'), fs.readFileSync(path.join(outDir, FILES[1]), 'utf8')));
+    const pyData = parseConfigsToFlatData(fs.readFileSync(path.join(outDir, FILES[0]), 'utf8'), fs.readFileSync(path.join(outDir, FILES[1]), 'utf8'));
+    py = enabledNames(pyData);
+    // config-migrate.py leaves options the target dropped in the files ("stale"); the JS removes them
+    stale = [...py].filter(n => !(n in targetData)).sort();
+    for (const n of stale) py.delete(n);
   } catch (e) {
     console.log(`${ver}: config-migrate.py failed: ${String(e.stderr || e.message).trim().split('\n').pop()}`);
     bad++; continue;
@@ -111,6 +116,7 @@ for (const ver of wanted) {
 
   const onlyPython = [...py].filter(n => !js.has(n)).sort(),
         onlyJs     = [...js].filter(n => !py.has(n)).sort();
+  if (verbose) { console.log('   stale in python output: ' + stale.length + ' ' + stale.slice(0, 8).join(' ')); console.log('   python-only: ' + onlyPython.join(' ')); console.log('   js-only:     ' + onlyJs.join(' ')); }
   for (const n of onlyPython) totals.onlyPython[n] = (totals.onlyPython[n] || 0) + 1;
   for (const n of onlyJs)     totals.onlyJs[n]     = (totals.onlyJs[n] || 0) + 1;
   console.log(`${ver.padEnd(9)} turned ${off ? 'off' : 'on'} ${String(gone.length).padStart(3)} removed options | only python ${String(onlyPython.length).padStart(3)} | only js ${String(onlyJs.length).padStart(3)}`
